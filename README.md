@@ -1,79 +1,123 @@
-# rlcd_gb — Pico-GB 移植到 Waveshare ESP32-S3-RLCD-4.2
+# rlcd_gb — ESP32-S3 掌上 Game Boy 模拟器
 
-把 [YouMakeTech/Pico-GB](https://github.com/YouMakeTech/Pico-GB)（Game Boy DMG 模拟器，Peanut-GB 核心）
-移植到 Waveshare **ESP32-S3-RLCD-4.2** 开发板，使用 **ESP-IDF v5.4** 框架，按键用 **M5Stack CardKB v1.1**（I2C）。
+<div align="center">
 
-## 里程碑
+把 **Game Boy (DMG) 模拟器**移植到 **Waveshare ESP32-S3-RLCD-4.2** 开发板（TIR 反射屏），
+用 **M5Stack Cardputer** 做无线键盘，实现在黑白屏幕上流畅玩 GB 游戏。
 
-| # | 内容 | 状态 |
-|---|------|------|
-| M0 | 项目骨架 + 测试基础设施（host 单测 / selftest / SD 镜像 / CI） | ✅ 完成 |
-| M1 | ST7305 点亮 + 测试图案 | ✅ 完成 |
-| M2 | 1bpp 绘制库（5x7 字体+放大）+ TF 卡（SDMMC） | ✅ 完成 |
-| M2.1 | 完整文件名（LFN+UTF-8）+ 简体中文（GB2312 16x16 字库） | ✅ 完成 |
-| M3 | 模拟器核心（Peanut-GB）+ 显示管线（1bpp 抖动 + 2x 放大 + 反色） | ✅ 完成 |
-| M4 | ROM 选择菜单 | ⏳ |
-| M5 | CardKB 驱动 + 键值回显 | ⏳ |
-| M6 | 键盘控制游戏 + 按键映射 | ⏳ |
-| M7 | 热键 + 存档 | ⏳ |
-| M8 | 音频通路（ES8311 + I2S 测试音） | ⏳ |
-| M9 | 游戏音频（minigb_apu） | ⏳ |
-| M10 | 显示与性能优化 | ⏳ |
+**60fps 全速 · 板载扬声器 · 无线控制 · 热插拔 TF 卡 · 完整中文文档**
 
-## 构建（本机）
+</div>
 
+---
+
+## ✨ 功能特性
+
+| 类别 | 特性 |
+|------|------|
+| 🎮 **模拟器** | Peanut-GB 核心（DMG），**60fps 全速**（CPU1 专用任务 + 性能优化） |
+| 🔊 **音频** | ES8311 + I2S 32kHz 立体声，minigb_apu 芯片级仿真，**音量 ±5 精确调节 + 一键静音**，音量设置 **NVS 持久化**（重启保留） |
+| 🖥️ **显示** | ST7305 TIR 反射屏 400×300 1bpp，**Bayer 抖动灰阶 + 反色显示**（规避 TIR 黑场抽线），2× 放大居中 |
+| ⌨️ **无线键盘** | M5Stack Cardputer 经 **ESP-NOW** 无线控制（方向 + A/B + START/SELECT），**心跳连接检测 + 丢包自愈** |
+| 📁 **ROM 管理** | TF 卡 **目录浏览**（A 进入 / B 返回 / 位置记忆 / 分页），支持子文件夹，`.gb` 格式 |
+| 🔌 **热插拔** | TF 卡**拔卡提示 / 插卡自动恢复**（无需重启），无卡开机自动等待 |
+| 🔋 **电源** | 双端**电量显示 + 充电指示**（电压启发式） |
+| 🎛️ **系统** | 板载按键（返回菜单 / 一键静音）、图形测试模式、console 诊断命令 |
+
+## 🖥️ 硬件需求
+
+| 硬件 | 说明 |
+|------|------|
+| **主开发板** | Waveshare ESP32-S3-RLCD-4.2（ESP32-S3-WROOM-1-N16R8：16MB Flash + 8MB PSRAM） |
+| **键盘** | M5Stack Cardputer（ESP32-S3，ESP-NOW 发送端） |
+| **存储** | 任意 TF 卡（FAT32），放 `.gb` 游戏 ROM |
+| **工具链** | ESP-IDF v5.4（Windows / Linux / macOS 均可） |
+
+> ⚠️ 本机为 **DMG（Game Boy 黑白）模拟器**，不支持 GBC 彩色游戏（核心限制，详见 [docs/代码说明.md](docs/代码说明.md)）。
+
+## 🚀 快速上手
+
+### 1. 准备 TF 卡
+```text
+TF 卡（FAT32）/
+├── 游戏1.gb
+├── 游戏2.gb
+└── 子文件夹/
+    └── 游戏3.gb
+```
+
+### 2. 构建固件
 ```bash
-# 设置 IDF 环境（Windows PowerShell）
-$env:IDF_PATH = "C:\Users\ThinkPad\esp-idf-v5.4"
-$pyenv = Get-ChildItem $env:USERPROFILE\.espressif\python_env -Directory | Select-Object -First 1
-& (Join-Path $pyenv.FullName "Scripts\python.exe") "$env:IDF_PATH\tools\idf.py" set-target esp32s3
-& (Join-Path $pyenv.FullName "Scripts\python.exe") "$env:IDF_PATH\tools\idf.py" build
-& (Join-Path $pyenv.FullName "Scripts\python.exe") "$env:IDF_PATH\tools\idf.py" -p COM5 flash monitor
+# 主开发板（ESP-IDF v5.4）
+idf.py set-target esp32s3
+idf.py build
+idf.py -p COM5 flash
+
+# Cardputer（无线键盘端）
+cd cardputer_kb
+idf.py build
+idf.py -p COM17 flash
 ```
 
-（推荐在 VS Code 中使用 ESP-IDF 扩展，一键 build/flash。）
+### 3. 开机即玩
+1. 主开发板开机 → ROM 菜单（目录浏览）
+2. Cardputer 开机 → 自动无线连接
+3. 选游戏按 **A** 启动，**B** 返回目录
 
-## host 单测
+## 🎮 操作说明
 
-本机（Windows + MinGW，一次性安装）：
+| 按键 | 菜单 | 游戏 |
+|------|------|------|
+| **A** | 进入文件夹 / 启动游戏 | 游戏 A 键 |
+| **B** | 返回上级目录 | 游戏 B 键 |
+| **↑↓←→** | 选择 / 翻页 | 游戏方向 |
+| **START**（1） | 进入 / 启动 | 开始 |
+| **SELECT**（2） | 图形测试模式 | 选择 |
+| **`[` / `]`** | 音量 - / + | 音量 - / + |
+| **`\`** | 静音切换 | 静音切换 |
+| **`=`** | 整机复位 | 整机复位 |
+| **板载左键** | — | 返回菜单 |
+| **板载右键** | — | 静音切换 |
 
-```powershell
-# 首次：winget install -e --id BrechtSanders.WinLibs.POSIX.UCRT
-$env:PATH = "$env:LOCALAPPDATA\Microsoft\WinGet\Packages\BrechtSanders.WinLibs.POSIX.UCRT_Microsoft.Winget.Source_8wekyb3d8bbwe\mingw64\bin;" + $env:PATH
-cmake -S tests/host -B tests/host/build -G "MinGW Makefiles" -DCMAKE_C_COMPILER=gcc
-cmake --build tests/host/build
-tests/host/build/test_main.exe
-```
-
-CI（Linux runner）会自动执行同一套 host 单测。
-
-## 设备自检
-
-烧录后连串口，输入 `selftest` 命令，输出 `[SELFTEST] <name>: PASS/FAIL`，可用
-`scripts/run_selftest.py` 自动解析。
-
-## 目录结构
+## 📂 目录结构
 
 ```
 rlcd_gb/
-├── main/                 # app_main 入口、控制台、引脚配置
+├── main/                  # 应用入口：菜单 / 输入 / 热插拔 / 状态栏
 ├── components/
-│   ├── selftest/         # 设备自检协议
-│   ├── gb_common/        # 纯 C 通用逻辑（抖动等，可 host 测试）
-│   ├── st7305_lcd/       # ST7305 驱动 + 5x7 字体 + GB2312 16x16 中文字库
-│   └── tfcard/           # TF 卡（SDMMC 1-bit）挂载 + .gb 扫描
-├── tests/host/           # 无硬件单元测试
-├── scripts/              # SD 镜像、selftest 解析、字库生成脚本
-└── .github/workflows/    # CI
+│   ├── gb_core/           # Peanut-GB 模拟器核心 + minigb_apu
+│   ├── st7305_lcd/        # ST7305 反射屏驱动（1bpp 显示管线）
+│   ├── audio_out/         # I2S + ES8311 音频输出（环形缓冲/音量/静音）
+│   ├── espnow_kb/         # ESP-NOW 无线键盘接收
+│   ├── battery/           # 锂电池检测（电压/电量/充电）
+│   ├── tfcard/            # TF 卡挂载 / 目录浏览 / 热插拔
+│   ├── gb_common/         # 公共字体/绘制工具
+│   ├── selftest/          # 设备自检框架
+│   └── cardkb/            # I2C CardKB（已停用，保留参考）
+├── docs/                  # 完整中文文档
+└── tests/host/            # host 单元测试
 ```
 
-## 已知硬件特性（ST7305 反射屏）
+## 📚 文档
 
-大面积均匀黑色区域有轻微横向抽线（位置固定）——**经与官方出厂固件对比确认为面板固有特性**，
-非驱动/软件问题，无法消除。复杂画面（如游戏画面）天然打散均匀性，不受影响。
+| 文档 | 内容 |
+|------|------|
+| [docs/代码说明.md](docs/代码说明.md) | 架构、启动流程、组件 API、关键实现详解 |
+| [docs/开发履历.md](docs/开发履历.md) | 开发里程碑时间线与决策记录 |
+| [docs/项目经验总结.md](docs/项目经验总结.md) | 踩坑记录与可复用经验 |
+| [docs/实操指导.md](docs/实操指导.md) | 环境搭建、构建烧录、调试、FAQ |
+| [docs/PLAN.md](docs/PLAN.md) | 项目收尾规划 |
 
+## 🧩 可复用组件库
 
-## 许可
+通用 ESP32 组件（`battery` / `audio_out` 音频模式 / `espnow` 无线 / `tfcard` 热插拔等）已整理为
+**独立可复用库** [esp32-common-components](../esp32-common-components)，供其他项目直接借用。
 
-移植自 Pico-GB（RP2040-GB fork），保留各源文件的版权头（自由/ISC 风格许可）。
-游戏 ROM 需用户自行提供合法副本。
+## 🤝 致谢与许可
+
+- 模拟器核心 [Peanut-GB](https://github.com/deltabeard/Peanut-GB)（MIT License）
+- APU 库 [minigb_apu](https://github.com/Dooskington/minigb_apu)（Peanut-GB 官方配套）
+- 移植参考 [YouMakeTech/Pico-GB](https://github.com/YouMakeTech/Pico-GB)（GPL-3.0，仅参考）
+- 硬件参考 Waveshare ESP32-S3-RLCD-4.2 官方例程
+
+本项目代码许可见 [LICENSE](LICENSE)。
