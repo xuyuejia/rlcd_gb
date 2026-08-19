@@ -1,0 +1,42 @@
+# ============================================================
+# Pico-GB 移植：Waveshare ESP32-S3-RLCD-4.2
+# ESP-IDF v5.4 / esp32s3
+# ============================================================
+
+# ---- 目标与频率 ----
+CONFIG_IDF_TARGET="esp32s3"
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
+
+# ---- Flash / PSRAM（N16R8 = 16MB Flash + 8MB Octal PSRAM）----
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_MODE_OCT=y
+CONFIG_SPIRAM_SPEED_80M=y
+CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP=y
+
+# ---- 双核（模拟主循环 + 刷屏各占一核）----
+CONFIG_FREERTOS_UNICORE=n
+
+# ---- 编译优化（模拟器性能敏感）----
+CONFIG_COMPILER_OPTIMIZATION_PERF=y
+
+# ---- 串口日志 ----
+CONFIG_LOG_DEFAULT_LEVEL_INFO=y
+
+# ---- 分区表 ----
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+
+# ---- 控制台（selftest 命令）----
+CONFIG_ESP_CONSOLE_UART_DEFAULT=y
+
+# ---- FATFS：长文件名 + UTF-8（完整/中文文件名）----
+CONFIG_FATFS_LFN_HEAP=y
+CONFIG_FATFS_API_ENCODING_UTF_8=y
+
+# 模拟器死循环占满 CPU1，关闭 CPU1 IDLE 看门狗（CPU0 保留保护）
+CONFIG_ESP_TASK_WDT_CHECK_IDLE_TASK_CPU1=n
+
+# ---- I2S / I2C 驱动（M8 音频：ES8311 codec）----
+CONFIG_ESP_DRIVER_I2S_ENABLE=y
+CONFIG_ESP_DRIVER_I2C_ENABLE=y

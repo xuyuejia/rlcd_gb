@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+
+jobs:
+  host-tests:
+    name: Host unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S tests/host -B tests/host/build
+      - name: Build
+        run: cmake --build tests/host/build
+      - name: Test
+        run: tests/host/build/test_main
+
+  idf-build:
+    name: ESP-IDF build (esp32s3)
+    runs-on: ubuntu-latest
+    container: espressif/idf:v5.4
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build firmware
+        run: |
+          . $IDF_PATH/export.sh
+          idf.py set-target esp32s3
+          idf.py build
+      - name: Archive build
+        uses: actions/upload-artifact@v4
+        with:
+          name: firmware
+          path: build/rlcd_gb.bin

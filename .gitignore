@@ -1,0 +1,26 @@
+# ESP-IDF build output
+build/
+sdkconfig
+sdkconfig.old
+managed_components/
+dependencies.lock
+
+# Python
+__pycache__/
+*.pyc
+
+# Editor / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Test artifacts
+tests/host/build/
+scripts/sd_image/
+*.img
+*.bin
+
+# Build debug logs
+build_m*.log
